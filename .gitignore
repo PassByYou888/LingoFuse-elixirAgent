@@ -1,1 +1,9 @@
-seed
+_build/
+deps/
+temp/
+/z_agenthub_probe
+/bin/z_agenthub_probe
+*.beam
+*.dump
+erl_crash.dump
+.elixir_ls/
