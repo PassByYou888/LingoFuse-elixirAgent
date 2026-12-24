@@ -1,11 +1,57 @@
 # LingoFuse-elixirAgent
 
+[English](README.md) | 简体中文
+
 **Z-AgentHub** 统一 LingoFuse JSON 协议的官方 **Elixir** 客户端。通过内置 Elixir NIF 绑定连接 `ipc:z_agenthub` / `ZAgentHub`，以地道的 `{:ok, value}` / `{:error, %ZAgentHub.Error{}}` 形式提供会话、聊天、工具、健康检查、能力清单和原始 API 调用。
 
 - 语言：Elixir 1.15+（已实测 OTP 29）
 - 传输：内置 NIF，走 LingoFuse IPC
 - 协议：Z-AgentHub 1.1.x（22 APIs / 21 tools）
 - 依赖：`mix.exs` 无第三方依赖
+
+<!-- z-agenthub-language-fit-start -->
+
+## Elixir：成千上万会话同时在线，靠监督树而不是人工盯着
+
+Elixir 团队擅长的系统，是一边发生很多对话、一边保证单个故障不拖垮整体。Agent 规模化后正是这个形态：大量会话、长连接，以及必须干净恢复的工具调用。
+
+### 在 BEAM 上，这个客户端能实现什么
+
+- 每个会话一个受监督的连接 Agent，通过内置 NIF 传输调用 Z-AgentHub，会话状态彼此隔离。
+- 模型访问和规划交给 Hub，Elixir 负责每次 Agent 交互周围的并发、背压和恢复。
+- 与 IoT、客服或消息客户端共享协议，传感器发起的会话可以由人工坐席继续处理。
+
+### OTP 很强，但为什么临时上手很难
+
+- 监督树、进程和消息流在赶工时很难想清楚；一个放错位置的 link 就会改变故障行为。
+- 分布式消息和热升级很强，但排查恢复路径需要经验丰富的人。
+- Elixir 生态相对小，协议和工具选型必须有意选择，不能照搬别的栈。
+
+### 负载形态：普通服务与 Elixir 加 Hub
+
+| 负载形态 | 普通服务 | Elixir 加 Z-AgentHub |
+| --- | --- | --- |
+| 大量在线会话 | 调线程和队列 | 每会话受监督 Agent |
+| 单个会话失败 | 影响范围不清晰 | 进程隔离故障 |
+| 长时任务 | 手写重试逻辑 | 监督树加 Hub 状态 |
+
+### 包住 Agent 会话的监督树
+
+```mermaid
+flowchart TD
+    Sup["会话监督者"] --> A1["连接 Agent A"]
+    Sup --> A2["连接 Agent B"]
+    Sup --> A3["连接 Agent C"]
+    A1 --> NIF["LingoFuse NIF 传输"]
+    A2 --> NIF
+    A3 --> NIF
+    NIF --> Hub["Z-AgentHub 运行时"]
+    Hub --> Tools["模型与共享会话"]
+```
+
+推理和共享会话状态归 Z-AgentHub；Elixir 守住并发与故障隔离。本仓库提供 Elixir 客户端、传输 Agent、NIF 绑定和探针。
+
+---
 
 ## 架构
 

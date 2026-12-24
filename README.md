@@ -1,11 +1,57 @@
 # LingoFuse-elixirAgent
 
+English | [简体中文](README_zh.md)
+
 Official **Elixir** client for the unified **Z-AgentHub** LingoFuse JSON protocol. It connects to `ipc:z_agenthub` / `ZAgentHub` through a vendored Elixir NIF binding and exposes sessions, chat, tools, health, manifest and raw API calls with idiomatic `{:ok, value}` / `{:error, %ZAgentHub.Error{}}` results.
 
 - Language: Elixir 1.15+ (OTP 29 verified)
 - Transport: LingoFuse IPC through the vendored NIF
 - Protocol: Z-AgentHub 1.1.x (22 APIs / 21 tools)
 - Dependencies: none in `mix.exs`
+
+<!-- z-agenthub-language-fit-start -->
+
+## Elixir: thousands of live sessions, supervised instead of babysat
+
+Elixir teams build systems where many conversations happen at once and a single failure should not take down the rest. That is exactly the shape of Agent work at scale: many sessions, long-lived connections and tools that must recover cleanly.
+
+### What this client makes possible on the BEAM
+
+- Run one supervised connection agent per session and call the vendored NIF transport to Z-AgentHub, keeping session state isolated.
+- Let the Hub own model access and planning while Elixir handles concurrency, back-pressure and recovery around each Agent interaction.
+- Share the same protocol with IoT, support or messaging clients so a session started by a sensor can be continued by a human operator.
+
+### Why OTP is powerful but hard to learn in a hurry
+
+- Supervision trees, processes and message flows are hard to reason about under deadline pressure; one misplaced link changes failure behavior.
+- Distributed messaging and hot upgrades are powerful, but debugging a recovery path takes experienced eyes.
+- The Elixir ecosystem is smaller, so protocol and tooling choices need to be deliberate rather than copied from another stack.
+
+### Load pattern: ordinary service vs. Elixir and Hub
+
+| Load pattern | Ordinary service | Elixir + Z-AgentHub |
+| --- | --- | --- |
+| Many live chats | Thread and queue tuning | Supervised per-session agent |
+| One session fails | Blast radius is unclear | Isolated process failure |
+| Long-running task | Manual retry handling | Supervision and Hub state |
+
+### A supervision tree around Agent sessions
+
+```mermaid
+flowchart TD
+    Sup["Session supervisor"] --> A1["Connection agent A"]
+    Sup --> A2["Connection agent B"]
+    Sup --> A3["Connection agent C"]
+    A1 --> NIF["LingoFuse NIF transport"]
+    A2 --> NIF
+    A3 --> NIF
+    NIF --> Hub["Z-AgentHub runtime"]
+    Hub --> Tools["Models and shared sessions"]
+```
+
+Z-AgentHub handles reasoning and shared session state; Elixir keeps concurrency and failure isolation. This repository supplies the Elixir client, transport agent, NIF binding and probe.
+
+---
 
 ## Architecture
 
